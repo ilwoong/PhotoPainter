@@ -11,22 +11,22 @@ Waveshare PhotoPainter(7색 e-ink 디지털 액자)에 넣을 이미지를 만�
 ## 명령
 
 ```bash
-# 의존성 (Pillow>=10.1 필요. 저장소의 .venv에 설치해 쓴다)
-python3 -m venv .venv && .venv/bin/pip install "pillow>=10.1"
+# 의존성: 따로 설치하지 않는다. uv run이 pyproject.toml·uv.lock대로 .venv를 만든다
+uv sync    # 환경만 미리 만들 때
 
 # 테스트 전체 / 단일 테스트
-.venv/bin/python -m unittest discover -s tests
-.venv/bin/python -m unittest discover -s tests -k <테스트 이름>
+uv run python -m unittest discover -s tests
+uv run python -m unittest discover -s tests -k <테스트 이름>
 
 # 변환: dst-dir을 생략하면 <src-dir>/output에 저장한다
-python3 convert.py <src-dir> [dst-dir] [--orientation auto|landscape]
+uv run convert.py <src-dir> [dst-dir] [--orientation auto|landscape]
 
 # 작업 목록
 node tools/backlog.mjs count
 node tools/backlog.mjs check
 ```
 
-- 테스트는 `tests/test_convert.py`의 `unittest`다. 린트와 빌드 설정은 없다. 시스템 Python에는 Pillow가 없을 수 있으니 `.venv/bin/python`으로 실행한다.
+- 테스트는 `tests/test_convert.py`의 `unittest`다. 린트와 빌드 설정은 없다. 시스템 Python에는 Pillow가 없을 수 있으니 `uv run`으로 실행한다. 의존성을 바꾸면 `pyproject.toml`을 고친 뒤 `uv lock`으로 `uv.lock`을 갱신해 함께 커밋한다.
 - `sample/output/`은 `.gitignore` 대상이 아니라 커밋된 산출물이다. `sample/images`를 이 폴더로 변환하면 추적 중인 BMP를 덮어쓴다. 실험할 때는 다른 출력 폴더를 지정한다.
 
 ## 작업 목록(backlog) 다루기

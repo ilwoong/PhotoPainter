@@ -14,16 +14,21 @@
 
 ## 패키지 요구사항
 
-이미지 변환기를 사용하려면 `python3`와 `Pillow` 패키지(10.1 이상, `Pillow>=10.1`)가 설치되어 있어야 합니다.
+이미지 변환기를 사용하려면 Python 3.10 이상과 `Pillow` 패키지(10.1 이상, `Pillow>=10.1`)가 필요합니다.
+
+[uv](https://docs.astral.sh/uv/)를 쓰면 따로 설치할 것이 없습니다. 저장소를 받은 뒤 아래 '사용법'의 `uv run` 명령을 실행하면, uv가 `pyproject.toml`과 `uv.lock`에 적힌 대로 가상 환경(`.venv`)을 만들고 Pillow를 설치한 뒤 변환기를 실행합니다.
+
+uv를 쓰지 않는다면 Pillow를 직접 설치하고, '사용법'의 `uv run` 대신 `python3`로 실행합니다.
 
 ```terminal
 $ pip install "pillow>=10.1"
+$ python3 convert.py <src-dir> [dst-dir]
 ```
 
 ## 사용법
 
 ```terminal
-$ python3 convert.py <src-dir> [dst-dir] [--orientation {auto,landscape}]
+$ uv run convert.py <src-dir> [dst-dir] [--orientation {auto,landscape}]
 ```
 
 - `<src-dir>`: 변환할 사진이 들어 있는 폴더입니다.
@@ -65,7 +70,7 @@ $ python3 convert.py <src-dir> [dst-dir] [--orientation {auto,landscape}]
 변환한 BMP를 FAT32로 포맷한 SD카드의 `pic` 폴더에 복사하는 예시입니다. 경로는 환경에 맞게 바꿔 주세요.
 
 ```terminal
-$ python3 convert.py ~/photos ~/photos-out-new
+$ uv run convert.py ~/photos ~/photos-out-new
 $ echo $?
 0
 $ cp ~/photos-out-new/*.bmp /path/to/sdcard/pic/
