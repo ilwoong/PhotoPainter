@@ -1,0 +1,14 @@
+[project]
+name = "photopainter-converter"
+version = "0.1.0"
+description = "Waveshare PhotoPainter(7색 e-ink 액자)용 이미지 변환기"
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.10"
+dependencies = [
+    "pillow>=10.1",
+]
+
+[tool.uv]
+# convert.py 한 파일을 직접 실행한다. 설치할 패키지가 아니다.
+package = false
