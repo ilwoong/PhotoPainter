@@ -1,105 +1,191 @@
-from PIL import Image, ImageEnhance
-from warnings import warn
-import glob
+import argparse
+from collections import Counter
+from fractions import Fraction
 import os
+from pathlib import Path
 import sys
+from uuid import uuid4
+
+from PIL import Image, ImageEnhance, ImageOps
 
 SRC_EXT = ['.jpg', '.jpeg', '.png']
 DST_EXT = '.bmp'
+SATURATION_FACTOR = 3
+LANDSCAPE_SIZE = (800, 480)
+PORTRAIT_SIZE = (480, 800)
+ORIENTATIONS = ('auto', 'landscape')
 
-palette7c = Image.new("P", (1,1))
-palette7c.putpalette(
-    (0x00,0x00,0x00, 0xff,0xff,0xff, 0x00,0xff,0x00, 0x00,0x00,0xff,
-     0xff,0x00,0x00, 0xff,0xff,0x00, 0xff,0x80,0x00) +
-    (0x00,0x00,0x00)*249
-)
+BLACK = (0x00, 0x00, 0x00)
+WHITE = (0xFF, 0xFF, 0xFF)
+GREEN = (0x00, 0xFF, 0x00)
+BLUE = (0x00, 0x00, 0xFF)
+RED = (0xFF, 0x00, 0x00)
+YELLOW = (0xFF, 0xFF, 0x00)
+ORANGE = (0xFF, 0x80, 0x00)
+PALETTE_7C = (BLACK, WHITE, GREEN, BLUE, RED, YELLOW, ORANGE)
+
+palette7c = Image.new('P', (1, 1))
+palette7c.putpalette(bytes(
+    channel for color in PALETTE_7C + (BLACK,) * 249 for channel in color
+))
 
 
-def scale_image(image: Image, target_width=800, target_height=480) -> Image:
-    """
-    Given an Pillow image and the two dimensions scale it,
-    cropping centrally if required.
-    """
+def to_rgb(image: Image.Image) -> Image.Image:
+    if image.has_transparency_data:
+        foreground = image.convert('RGBA')
+        background = Image.new('RGBA', foreground.size, WHITE)
+        return Image.alpha_composite(background, foreground).convert('RGB')
+    return image.convert('RGB')
+
+
+def orient_image(
+    image: Image.Image, orientation: str
+) -> tuple[Image.Image, tuple[int, int]]:
+    if orientation not in ORIENTATIONS:
+        raise ValueError(f'unsupported orientation: {orientation!r}')
+    if image.width >= image.height:
+        return image, LANDSCAPE_SIZE
+    if orientation == 'landscape':
+        return image.transpose(Image.Transpose.ROTATE_270), LANDSCAPE_SIZE
+    return image, PORTRAIT_SIZE
+
+
+def scale_image(
+    image: Image.Image,
+    target_width: int = LANDSCAPE_SIZE[0],
+    target_height: int = LANDSCAPE_SIZE[1],
+) -> Image.Image:
     width, height = image.size
+    target_size = (target_width, target_height)
+    pad = width == height or width < target_width or height < target_height
 
-    if width < height:
-        print('    rotated')
-        image = image.rotate(-90, expand=True)
-        width, height = image.size
+    # Exact ratios keep a fitted edge from losing a pixel to rounding.
+    width_scale = Fraction(target_width, width)
+    height_scale = Fraction(target_height, height)
+    scale = min(width_scale, height_scale, 1) if pad else max(width_scale, height_scale)
+    new_width = max(1, int(width * scale))
+    new_height = max(1, int(height * scale))
+    resized_size = (new_width, new_height)
+    if resized_size != image.size:
+        image = image.resize(resized_size, Image.Resampling.LANCZOS)
+    if resized_size == target_size:
+        return image
+    if pad:
+        canvas = Image.new('RGB', target_size, WHITE)
+        canvas.paste(image, ((target_width - new_width) // 2,
+                             (target_height - new_height) // 2))
+        return canvas
 
-    if height/width < target_height/target_width:
-        new_height = target_height
-        new_width = int(width * new_height / height)
-    else:
-        new_width = target_width
-        new_height = int(height * new_width / width)
-
-    print(f'    {width} x {height} -> {target_width} x {target_height}')
-
-    # Image.ANTIALIAS is depracated --> Image.Resampling.LANCZOS
-    # but a fresh install of pillow via ``ARCHFLAGS='-arch arm6' python3 -m pip install pillow``
-    # yielded 8.1.2 as of 26/02/23
-    ANTIALIAS = Image.Resampling.LANCZOS if hasattr(Image, 'Resampling') else Image.ANTIALIAS
-    img = image.resize((new_width, new_height), ANTIALIAS)
-    # (left, top, right, bottom)
-    half_width_delta = (new_width - target_width) // 2
-    half_height_delta = (new_height - target_height) // 2
-    img = img.crop((half_width_delta, half_height_delta,
-                    half_width_delta + target_width, half_height_delta + target_height
-                   ))
-    return img
+    left = (new_width - target_width) // 2
+    top = (new_height - target_height) // 2
+    return image.crop((left, top, left + target_width, top + target_height))
 
 
-def apply_floyd_steinberg(src_file, dst_file):
-    print('{} -> {}'.format(src_file, dst_file))
-
-    img = Image.open(src_file)
-    scaled = scale_image(img)
-
-    image = ImageEnhance.Color(scaled).enhance(2)
-    image = image.quantize(dither=Image.FLOYDSTEINBERG, palette=palette7c).convert('RGB')
-    image.save(dst_file, "BMP")
+def quantize_image(image: Image.Image) -> Image.Image:
+    return image.quantize(
+        dither=Image.Dither.FLOYDSTEINBERG, palette=palette7c
+    ).convert('RGB')
 
 
-def run_batch(src_dir, dst_dir):
-    filelist = glob.glob(src_dir + "/*")
-
-    for file in filelist:
-        basename = os.path.basename(file)
-        (name, ext) = os.path.splitext(basename)
-        if(ext.lower() in SRC_EXT):
-            converted = dst_dir + '/' + name + DST_EXT
-            apply_floyd_steinberg(file, converted)
-
-
-def usage(name):
-    print('python3 ' + name + ' <src-dir-path> [dst-dir-path]')
-    print('    if dst-dir-path is not specified, src-dir-path/output will be used')
+def save_bmp(image, dst_file):
+    temp_path = Path(dst_file).parent / f'.{uuid4().hex}.tmp'
+    # Exclusive creation lets the OS apply the umask to the file's permissions.
+    temp_file = temp_path.open('xb')
+    try:
+        with temp_file:
+            image.save(temp_file, format='BMP')
+        os.replace(temp_path, dst_file)
+    except BaseException:
+        temp_path.unlink(missing_ok=True)
+        raise
 
 
-def parse_arguments():
-    argc = len(sys.argv)
-    argv = sys.argv
+def apply_floyd_steinberg(src_file, dst_file, orientation='auto'):
+    print(f'{src_file} -> {dst_file}')
+    with Image.open(src_file) as image:
+        rgb = to_rgb(ImageOps.exif_transpose(image))
 
-    if (argc < 2 or argc > 4):
-        usage(argv[0])
-        exit(1)
+    oriented, target_size = orient_image(rgb, orientation)
+    print('    {} x {} -> {} x {}'.format(*oriented.size, *target_size))
+    scaled = scale_image(oriented, *target_size)
+    saturated = ImageEnhance.Color(scaled).enhance(SATURATION_FACTOR)
+    save_bmp(quantize_image(saturated), dst_file)
 
-    src_dir = argv[1]
-    if (not os.path.exists(src_dir)):
-        print('source folder not exists: ' + src_dir)
-        exit(1)
 
-    dst_dir = src_dir + '/output'
-    if (argc == 3):
-        dst_dir = argv[2]
+def collect_inputs(src_dir):
+    with os.scandir(src_dir) as entries:
+        inputs = [
+            Path(entry.path)
+            for entry in entries
+            if not entry.name.startswith('.')
+            and os.path.splitext(entry.name)[1].lower() in SRC_EXT
+            and entry.is_file(follow_symlinks=False)
+        ]
+    return sorted(inputs, key=lambda path: path.name)
 
-    if (not os.path.exists(dst_dir)):
-        os.mkdir(dst_dir)
 
-    return src_dir, dst_dir
+def run_batch(src_dir, dst_dir, orientation='auto'):
+    try:
+        inputs = collect_inputs(src_dir)
+    except OSError as error:
+        print(f'Cannot read source folder {src_dir}: {error}', file=sys.stderr)
+        return 1
+    if not inputs:
+        print(f'No input images found in {src_dir}.')
+        return 0
+
+    outputs = [Path(dst_dir) / (path.stem + DST_EXT) for path in inputs]
+    name_counts = Counter(path.name.casefold() for path in outputs)
+    jobs = []
+    failures = 0
+    for src_file, dst_file in zip(inputs, outputs):
+        if name_counts[dst_file.name.casefold()] > 1:
+            print(f'{src_file.name}: conflicting output name {dst_file.name}',
+                  file=sys.stderr)
+            failures += 1
+        else:
+            jobs.append((src_file, dst_file))
+
+    for src_file, dst_file in jobs:
+        try:
+            apply_floyd_steinberg(src_file, dst_file, orientation)
+        except (OSError, ValueError, SyntaxError, EOFError,
+                Image.DecompressionBombError) as error:
+            print(f'{src_file.name}: {type(error).__name__}: {error}', file=sys.stderr)
+            failures += 1
+
+    print(f'Converted {len(inputs) - failures} of {len(inputs)} images, {failures} failed.')
+    return int(failures > 0)
+
+
+def parse_arguments(argv=None):
+    def parse_path(value):
+        if not value:
+            raise argparse.ArgumentTypeError('path must not be empty')
+        return Path(value)
+
+    parser = argparse.ArgumentParser(description='Convert photos for PhotoPainter.')
+    parser.add_argument('src_dir', metavar='src-dir', type=parse_path)
+    parser.add_argument('dst_dir', metavar='dst-dir', type=parse_path, nargs='?',
+                        help='Output folder (default: src-dir/output)')
+    parser.add_argument('--orientation', choices=ORIENTATIONS, default='auto')
+    args = parser.parse_args(argv)
+
+    if not args.src_dir.is_dir():
+        parser.error(f'source folder does not exist or is not a directory: {args.src_dir}')
+    if args.dst_dir is None:
+        args.dst_dir = args.src_dir / 'output'
+    try:
+        os.makedirs(args.dst_dir, exist_ok=True)
+    except OSError as error:
+        parser.error(f'cannot create output folder {args.dst_dir}: {error}')
+    return args
+
+
+def main(argv=None):
+    args = parse_arguments(argv)
+    return run_batch(args.src_dir, args.dst_dir, args.orientation)
 
 
 if __name__ == '__main__':
-    src_dir, dst_dir = parse_arguments()
-    run_batch(src_dir, dst_dir)
+    sys.exit(main())
