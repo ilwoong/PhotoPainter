@@ -1,0 +1,695 @@
+{
+  "$schema_version": 1,
+  "meta": {
+    "updated": "2026-12-03",
+    "context_doc": "PLAN.md",
+    "note": "PLAN.md의 수정 순서 1~4항과 완료 기준을 작업으로 나눈 목록. 이 파일은 tools/backlog.mjs로만 읽고 쓴다."
+  },
+  "enums": {
+    "status": [
+      "todo",
+      "in_progress",
+      "blocked",
+      "needs_info",
+      "done",
+      "cancelled"
+    ],
+    "priority": [
+      "P0",
+      "P1",
+      "P2",
+      "P3",
+      null
+    ],
+    "category": [
+      "convert",
+      "cli",
+      "test",
+      "docs",
+      "sample",
+      "hardware"
+    ]
+  },
+  "tasks": [
+    {
+      "id": "T-001",
+      "status": "done",
+      "priority": "P0",
+      "category": "convert",
+      "title": "사진 방향·크기 맞추기·색상 모드 처리",
+      "summary": "완료: T-001.1~T-001.6이 모두 done이고 기본 옵션으로 elephants.jpg는 800×480, sparrows.jpg는 480×800 BMP가 된다",
+      "where": "convert.py",
+      "parent": null,
+      "deps": [],
+      "doc": "PLAN.md#1-사진-방향과-이미지-색상-모드-처리",
+      "done_at": "2026-12-03",
+      "note": ""
+    },
+    {
+      "id": "T-001.1",
+      "status": "done",
+      "priority": "P0",
+      "category": "convert",
+      "title": "이미지를 열자마자 EXIF 방향 보정",
+      "summary": "완료: convert.py가 Image.open 직후 ImageOps.exif_transpose()를 호출하고, EXIF Orientation=6인 JPEG를 열면 보정된 가로·세로 크기가 반환된다",
+      "where": "convert.py: apply_floyd_steinberg()",
+      "parent": "T-001",
+      "deps": [],
+      "doc": "PLAN.md#1-사진-방향과-이미지-색상-모드-처리",
+      "done_at": "2026-12-03",
+      "note": "구현 Codex gpt-6.2-sol, 독립 리뷰 Antigravity gemini-4-neon PASS, unittest 15건 통과(2026-12-03)"
+    },
+    {
+      "id": "T-001.2",
+      "status": "done",
+      "priority": "P0",
+      "category": "convert",
+      "title": "to_rgb(): 알파·tRNS는 흰색 배경에 합성하고 모든 입력을 RGB로 변환",
+      "summary": "완료: to_rgb()가 RGBA·LA·PA와 tRNS가 있는 P·L·RGB 입력의 완전 투명 픽셀을 (255,255,255)로 만들고, 반투명 픽셀은 원래 색과 흰색을 알파 값에 따라 혼합한 RGB 값으로 만들며, 불투명 P와 CMYK 입력도 mode가 RGB인 이미지를 반환한다",
+      "where": "convert.py: to_rgb() 신규",
+      "parent": "T-001",
+      "deps": [],
+      "doc": "PLAN.md#1-사진-방향과-이미지-색상-모드-처리",
+      "done_at": "2026-12-03",
+      "note": "구현 Codex gpt-6.2-sol, 독립 리뷰 Antigravity gemini-4-neon PASS, unittest 15건 통과(2026-12-03)"
+    },
+    {
+      "id": "T-001.3",
+      "status": "done",
+      "priority": "P0",
+      "category": "convert",
+      "title": "방향 모드(auto·landscape)별 출력 크기 결정과 회전",
+      "summary": "완료: EXIF 보정 후 auto는 가로·정사각형을 800×480으로, 세로를 가로로 미리 돌리지 않고 480×800으로 저장한다. landscape는 세로 사진을 T-001.6에서 확정한 방향으로 90도 돌려 모든 출력을 800×480으로 저장하며, T-001.6에서 정한 보정이 해당 대상(가로 사진, auto 세로 사진, landscape 세로 사진)에만 적용된다",
+      "where": "convert.py: scale_image()의 회전 부분",
+      "parent": "T-001",
+      "deps": [
+        "T-001.6"
+      ],
+      "doc": "PLAN.md#1-사진-방향과-이미지-색상-모드-처리",
+      "done_at": "2026-12-03",
+      "note": "회전 방향과 보정은 T-001.6의 결과를 따른다. 시계 방향 90도, 추가 보정 없음으로 확정(2026-12-03). T-007.2에서 변환기 출력으로 재확인하고, 어긋나면 T-007.3에서 고친다."
+    },
+    {
+      "id": "T-001.4",
+      "status": "done",
+      "priority": "P0",
+      "category": "convert",
+      "title": "크기 맞추기: 정사각형·소형·한 변만 작은 사진·채워 자르기",
+      "summary": "완료: 정사각형은 한 변이 480 이하이면 확대하지 않고 그보다 크면 480×480으로 줄인다. 700×600과 2000×300은 잘리지 않고 축소된다. 가로 출력에서 800×479는 맨 아래에 흰색 한 줄이 붙고 801×480은 맨 오른쪽 열이 잘린다. 세로 출력에서 479×800은 맨 오른쪽에 흰색 한 열이 붙고 480×801은 맨 아래 행이 잘린다. 2000×1의 내용은 800×1이 된다",
+      "where": "convert.py: scale_image()",
+      "parent": "T-001",
+      "deps": [
+        "T-001.3"
+      ],
+      "doc": "PLAN.md#1-사진-방향과-이미지-색상-모드-처리",
+      "done_at": "2026-12-03",
+      "note": "구현 Codex gpt-6.2-sol, 독립 리뷰 Antigravity gemini-4-neon PASS, unittest 28건 통과(2026-12-03)"
+    },
+    {
+      "id": "T-001.5",
+      "status": "done",
+      "priority": "P0",
+      "category": "convert",
+      "title": "변환 순서 조립: EXIF → to_rgb → 회전 → 크기 맞추기 → 채도 → 양자화",
+      "summary": "완료: 파일 하나를 변환하는 함수가 EXIF 보정, to_rgb, 방향 회전, 크기 맞추기, 채도 보정, 양자화 순서로 호출하고 orientation 인자를 받는다",
+      "where": "convert.py: apply_floyd_steinberg()",
+      "parent": "T-001",
+      "deps": [
+        "T-001.1",
+        "T-001.2",
+        "T-001.3",
+        "T-001.4"
+      ],
+      "doc": "PLAN.md#1-사진-방향과-이미지-색상-모드-처리",
+      "done_at": "2026-12-03",
+      "note": "구현 Codex gpt-6.2-sol, 독립 리뷰 Antigravity gemini-4-neon PASS, unittest 28건 통과(2026-12-03)"
+    },
+    {
+      "id": "T-001.6",
+      "status": "done",
+      "priority": "P0",
+      "category": "hardware",
+      "title": "직접 저장한 방향 표식 BMP 세 장으로 실기 방향 사전 확인",
+      "summary": "완료: 두 표식 PNG에서 변환기 없이 Pillow로 직접 저장한 24비트 marker-landscape.bmp(800×480), marker-portrait-auto.bmp(480×800, 회전 없음), marker-portrait-landscape.bmp(시계 방향 90도, 800×480)를 실기에 표시했다. 가로 표식의 '상'이 위에 오는 가로 거치 방향과 auto 세로 표식의 '상'이 위에 오는 세로 거치 방향, 세 표식 각각의 상·하·좌·우 위치와 테두리 네 변 표시 여부, 필요한 보정과 적용 대상(가로 사진, auto 세로 사진, landscape 세로 사진)이 이 작업의 note에 기록되어 있고, PLAN.md 1절의 두 모드 문장과 완료 기준이 그 결과와 일치한다",
+      "where": "sample/images/marker-landscape.png, sample/images/marker-portrait.png, PhotoPainter 실기, PLAN.md",
+      "parent": "T-001",
+      "deps": [
+        "T-006.2"
+      ],
+      "doc": "PLAN.md#1-사진-방향과-이미지-색상-모드-처리",
+      "done_at": "2026-12-03",
+      "note": "실기 확인(사용자, 2026-12-03): 가로 거치 = 버튼·USB 아래(사용자 결정: 공식 샘플 대신 marker-landscape.bmp의 '상'이 위에 오는 방향을 기준으로 함. 공식 샘플은 실기에 띄우지 않았고 T-007.1에서 확인), 세로 거치 = 버튼·USB 오른쪽. marker-landscape(가로 거치), marker-portrait-auto·marker-portrait-landscape(세로 거치) 세 장 모두 '상'이 위, 좌우 반전 없음, 테두리 네 변 보임. 보정 불필요(가로 사진·auto 세로·landscape 세로 모두), landscape 회전은 시계 방향 90도로 확정. 공식 샘플 BMP 8장의 헤더 높이는 모두 양수(800×480 3장, 480×800 5장, 24비트 비압축)임을 PC에서 확인. PLAN.md 1절·4절에 반영."
+    },
+    {
+      "id": "T-002",
+      "status": "done",
+      "priority": "P0",
+      "category": "convert",
+      "title": "BMP 저장과 7색 팔레트 확정",
+      "summary": "완료: T-002.1~T-002.3이 모두 done이다",
+      "where": "convert.py",
+      "parent": null,
+      "deps": [],
+      "doc": "PLAN.md#2-bmp-저장과-7색-팔레트-확정",
+      "done_at": "2026-12-03",
+      "note": ""
+    },
+    {
+      "id": "T-002.1",
+      "status": "done",
+      "priority": "P0",
+      "category": "convert",
+      "title": "최신 Pillow API 사용과 with Image.open으로 파일 핸들 닫기",
+      "summary": "완료: convert.py에 Image.ANTIALIAS와 Image.FLOYDSTEINBERG가 없고 Image.Resampling.LANCZOS, Image.Dither.FLOYDSTEINBERG, with Image.open(...)을 쓴다",
+      "where": "convert.py: scale_image(), apply_floyd_steinberg()",
+      "parent": "T-002",
+      "deps": [],
+      "doc": "PLAN.md#2-bmp-저장과-7색-팔레트-확정",
+      "done_at": "2026-12-03",
+      "note": "구현 Codex gpt-6.2-sol, 독립 리뷰 Antigravity gemini-4-neon PASS, unittest 15건 통과(2026-12-03)"
+    },
+    {
+      "id": "T-002.2",
+      "status": "done",
+      "priority": "P0",
+      "category": "convert",
+      "title": "7색 팔레트를 펌웨어 판별 값으로 고정",
+      "summary": "완료: convert.py의 팔레트 상수가 #000000 #FFFFFF #00FF00 #0000FF #FF0000 #FFFF00 #FF8000 일곱 색을 이름 있는 상수로 정의하고 양자화가 이 상수를 쓴다",
+      "where": "convert.py: palette7c",
+      "parent": "T-002",
+      "deps": [],
+      "doc": "PLAN.md#2-bmp-저장과-7색-팔레트-확정",
+      "done_at": "2026-12-03",
+      "note": "구현 Codex gpt-6.2-sol, 독립 리뷰 Antigravity gemini-4-neon PASS, unittest 15건 통과(2026-12-03)"
+    },
+    {
+      "id": "T-002.3",
+      "status": "done",
+      "priority": "P1",
+      "category": "convert",
+      "title": "채도 배율을 코드 상수로 분리(초기값 2)",
+      "summary": "완료: convert.py에 값이 2인 채도 배율 모듈 상수가 있고 ImageEnhance.Color(...).enhance()가 이 상수를 인자로 받는다",
+      "where": "convert.py: apply_floyd_steinberg()",
+      "parent": "T-002",
+      "deps": [],
+      "doc": "PLAN.md#4-실기-확인과-채도-조정",
+      "done_at": "2026-12-03",
+      "note": "구현 Codex gpt-6.2-sol, 독립 리뷰 Antigravity gemini-4-neon PASS, unittest 15건 통과(2026-12-03)"
+    },
+    {
+      "id": "T-003",
+      "status": "done",
+      "priority": "P1",
+      "category": "cli",
+      "title": "일괄 변환 CLI: 인자 검증·입력 수집·안전한 저장·오류 처리",
+      "summary": "완료: T-003.1~T-003.6이 모두 done이다",
+      "where": "convert.py",
+      "parent": null,
+      "deps": [],
+      "doc": "PLAN.md#3-일괄-변환-자동-테스트-sd-카드-안내",
+      "done_at": "2026-12-03",
+      "note": ""
+    },
+    {
+      "id": "T-003.1",
+      "status": "done",
+      "priority": "P1",
+      "category": "cli",
+      "title": "argparse로 위치 인자와 --orientation 검증",
+      "summary": "완료: python3 convert.py a b c와 --orientation portrait가 0이 아닌 코드로 끝나고, dst-dir을 생략하면 출력 폴더가 <src-dir>/output이며 --orientation 기본값이 auto다",
+      "where": "convert.py: parse_arguments(), usage()",
+      "parent": "T-003",
+      "deps": [],
+      "doc": "PLAN.md#3-일괄-변환-자동-테스트-sd-카드-안내",
+      "done_at": "2026-12-03",
+      "note": "구현 Codex gpt-6.2-sol, 독립 리뷰 Antigravity gemini-4-neon PASS, unittest 15건 통과(2026-12-03)"
+    },
+    {
+      "id": "T-003.2",
+      "status": "done",
+      "priority": "P1",
+      "category": "cli",
+      "title": "입력·출력 경로 검증과 중첩 출력 폴더 생성",
+      "summary": "완료: 입력 폴더가 없거나 파일이면, 또는 출력 경로나 그 상위 경로가 파일이면 오류를 출력하고 0이 아닌 코드로 끝나며, 없는 중첩 출력 폴더 a/b/c는 os.makedirs로 만들어진다",
+      "where": "convert.py: parse_arguments()",
+      "parent": "T-003",
+      "deps": [
+        "T-003.1"
+      ],
+      "doc": "PLAN.md#3-일괄-변환-자동-테스트-sd-카드-안내",
+      "done_at": "2026-12-03",
+      "note": "구현 Codex gpt-6.2-sol, 독립 리뷰 Antigravity gemini-4-neon PASS, unittest 15건 통과(2026-12-03)"
+    },
+    {
+      "id": "T-003.3",
+      "status": "done",
+      "priority": "P1",
+      "category": "cli",
+      "title": "입력 파일 수집: 확장자·정렬·숨김 파일과 심볼릭 링크 제외·다중 프레임·0건 처리",
+      "summary": "완료: 입력 폴더 바로 아래의 일반 파일 중 .jpg .jpeg .png(대소문자 무시)만 파일명 순으로 반환하고, '.'으로 시작하는 파일·심볼릭 링크·하위 폴더는 제외하며, APNG·MPO처럼 프레임이 여러 개인 파일은 첫 프레임만 변환되고, 0건이면 안내를 출력하고 종료 코드 0이다",
+      "where": "convert.py: run_batch()",
+      "parent": "T-003",
+      "deps": [],
+      "doc": "PLAN.md#3-일괄-변환-자동-테스트-sd-카드-안내",
+      "done_at": "2026-12-03",
+      "note": "구현 Codex gpt-6.2-sol, 독립 리뷰 Antigravity gemini-4-neon PASS, unittest 15건 통과(2026-12-03)"
+    },
+    {
+      "id": "T-003.4",
+      "status": "done",
+      "priority": "P1",
+      "category": "cli",
+      "title": "출력 파일명 규칙과 임시 파일 + os.replace 저장",
+      "summary": "완료: Photo.JPG가 Photo.bmp로 저장되고, 출력 폴더에 '.'으로 시작하고 '.tmp'로 끝나는 임시 파일에 BMP 형식을 명시해 저장한 뒤 os.replace()로 반영하며, 저장이나 교체가 실패하면 기존 BMP가 그대로 남고 임시 파일이 남지 않는다",
+      "where": "convert.py: apply_floyd_steinberg(), run_batch()",
+      "parent": "T-003",
+      "deps": [],
+      "doc": "PLAN.md#3-일괄-변환-자동-테스트-sd-카드-안내",
+      "done_at": "2026-12-03",
+      "note": "구현 Codex gpt-6.2-sol, 독립 리뷰 Antigravity gemini-4-neon PASS, unittest 15건 통과(2026-12-03)"
+    },
+    {
+      "id": "T-003.5",
+      "status": "done",
+      "priority": "P1",
+      "category": "cli",
+      "title": "대소문자 무시 출력 이름 충돌을 사전에 찾아 건너뛰기",
+      "summary": "완료: photo.jpg와 Photo.png가 함께 있으면 변환 전에 충돌을 알리고 두 입력 모두 건너뛰며, 출력 폴더에 이미 있던 photo.bmp의 바이트가 바뀌지 않는다",
+      "where": "convert.py: run_batch()",
+      "parent": "T-003",
+      "deps": [
+        "T-003.3"
+      ],
+      "doc": "PLAN.md#3-일괄-변환-자동-테스트-sd-카드-안내",
+      "done_at": "2026-12-03",
+      "note": "구현 Codex gpt-6.2-sol, 독립 리뷰 Antigravity gemini-4-neon PASS, unittest 15건 통과(2026-12-03)"
+    },
+    {
+      "id": "T-003.6",
+      "status": "done",
+      "priority": "P1",
+      "category": "cli",
+      "title": "파일별 오류 격리와 종료 코드",
+      "summary": "완료: 손상 파일, DecompressionBombError, 저장 또는 교체 오류가 있어도 나머지 파일이 변환되고, 실패한 입력의 파일명과 사유가 출력되며, 실패가 1건 이상이면 종료 코드가 0이 아니고 없으면 0이다",
+      "where": "convert.py: run_batch(), __main__",
+      "parent": "T-003",
+      "deps": [
+        "T-003.4",
+        "T-003.5"
+      ],
+      "doc": "PLAN.md#3-일괄-변환-자동-테스트-sd-카드-안내",
+      "done_at": "2026-12-03",
+      "note": "구현 Codex gpt-6.2-sol, 독립 리뷰 Antigravity gemini-4-neon PASS, unittest 15건 통과(2026-12-03)"
+    },
+    {
+      "id": "T-004",
+      "status": "done",
+      "priority": "P1",
+      "category": "test",
+      "title": "완료 기준 1~3항을 검증하는 unittest 자동 테스트",
+      "summary": "완료: T-004.1~T-004.7이 모두 done이고 python3 -m unittest discover -s tests가 종료 코드 0으로 끝난다",
+      "where": "tests/",
+      "parent": null,
+      "deps": [
+        "T-001",
+        "T-002",
+        "T-003"
+      ],
+      "doc": "PLAN.md#완료-기준",
+      "done_at": "2026-12-03",
+      "note": ""
+    },
+    {
+      "id": "T-004.1",
+      "status": "done",
+      "priority": "P1",
+      "category": "test",
+      "title": "테스트 골격과 Pillow 픽스처 생성 헬퍼",
+      "summary": "완료: tests/test_convert.py가 있고 임시 폴더에 지정한 크기·모드·EXIF 태그의 이미지를 만드는 헬퍼와 BMP 헤더를 읽는 헬퍼를 포함하며 python3 -m unittest discover -s tests가 종료 코드 0이다",
+      "where": "tests/test_convert.py 신규",
+      "parent": "T-004",
+      "deps": [],
+      "doc": "PLAN.md#3-일괄-변환-자동-테스트-sd-카드-안내",
+      "done_at": "2026-12-03",
+      "note": "구현 Codex gpt-6.2-sol, 독립 리뷰 Antigravity gemini-4-neon PASS, unittest 15건 통과(2026-12-03)"
+    },
+    {
+      "id": "T-004.2",
+      "status": "done",
+      "priority": "P1",
+      "category": "test",
+      "title": "방향·출력 크기 테스트(EXIF, auto, landscape 회전 방향)",
+      "summary": "완료: EXIF 회전 JPEG, auto의 가로 800×480·세로 480×800, landscape의 90도 회전과 T-001.6에서 확정한 방향·보정(모서리 픽셀 위치로 확인)을 검증하는 테스트가 통과한다",
+      "where": "tests/test_convert.py",
+      "parent": "T-004",
+      "deps": [
+        "T-004.1",
+        "T-001.5",
+        "T-001.6"
+      ],
+      "doc": "PLAN.md#완료-기준",
+      "done_at": "2026-12-03",
+      "note": "구현 Codex gpt-6.2-sol, 독립 리뷰 Antigravity gemini-4-neon PASS, unittest 28건 통과(2026-12-03)"
+    },
+    {
+      "id": "T-004.3",
+      "status": "done",
+      "priority": "P1",
+      "category": "test",
+      "title": "크기 맞추기 테스트(정사각형·소형·한 변만 작음·경계값)",
+      "summary": "완료: 1000×1000, 480 이하 정사각형, 두 변 모두 작은 사진, 700×600, 2000×300, 2000×1, 가로 800×479·801×480, 세로 479×800·480×801의 내용 위치·여백·잘린 영역을 좌우·상하가 비대칭인 무늬로 검증하는 테스트가 통과한다",
+      "where": "tests/test_convert.py",
+      "parent": "T-004",
+      "deps": [
+        "T-004.1",
+        "T-001.4"
+      ],
+      "doc": "PLAN.md#완료-기준",
+      "done_at": "2026-12-03",
+      "note": "구현 Codex gpt-6.2-sol, 독립 리뷰 Antigravity gemini-4-neon PASS, unittest 28건 통과(2026-12-03)"
+    },
+    {
+      "id": "T-004.4",
+      "status": "done",
+      "priority": "P1",
+      "category": "test",
+      "title": "to_rgb 테스트(알파·tRNS·팔레트·CMYK)",
+      "summary": "완료: RGBA·LA PNG와 tRNS가 있는 P·회색조·RGB PNG의 완전 투명 픽셀이 흰색이고 반투명 픽셀이 알파 혼합 값과 일치하며, 불투명 P PNG와 CMYK JPEG가 변환되는지 검증하는 테스트가 통과한다",
+      "where": "tests/test_convert.py",
+      "parent": "T-004",
+      "deps": [
+        "T-004.1",
+        "T-001.2"
+      ],
+      "doc": "PLAN.md#완료-기준",
+      "done_at": "2026-12-03",
+      "note": "구현 Codex gpt-6.2-sol, 독립 리뷰 Antigravity gemini-4-neon PASS, unittest 15건 통과(2026-12-03)"
+    },
+    {
+      "id": "T-004.5",
+      "status": "done",
+      "priority": "P1",
+      "category": "test",
+      "title": "BMP 헤더·팔레트·회색 그라데이션·디더링 테스트",
+      "summary": "완료: 출력 BMP 헤더가 BM·예상 해상도·24비트·비압축·양수 높이이고 픽셀 오프셋 뒤의 데이터가 정확히 1,152,000바이트이며, 모든 픽셀이 7색 팔레트에 속하고, 회색 그라데이션의 어두운 끝이 검정·밝은 끝이 흰색·중간 구간이 단색이 아니며, 출력 크기와 같은 균일한 중간 회색 한 장의 출력에 두 색 이상이 나타남을 검증하는 테스트가 통과한다",
+      "where": "tests/test_convert.py",
+      "parent": "T-004",
+      "deps": [
+        "T-004.1",
+        "T-002.1",
+        "T-002.2"
+      ],
+      "doc": "PLAN.md#완료-기준",
+      "done_at": "2026-12-03",
+      "note": "구현 Codex gpt-6.2-sol, 독립 리뷰 Antigravity gemini-4-neon PASS, unittest 15건 통과(2026-12-03)"
+    },
+    {
+      "id": "T-004.6",
+      "status": "done",
+      "priority": "P1",
+      "category": "test",
+      "title": "CLI 테스트(인자 오류·출력 폴더·파일명·입력 수집·다중 프레임·0건)",
+      "summary": "완료: 인자 개수·옵션 값·경로 오류, 기본·중첩 출력 폴더, 출력 파일명 대소문자 유지, 숨김 파일·심볼릭 링크 제외, 프레임마다 색이 다른 2프레임 APNG(.png)에서 첫 프레임 색의 BMP 한 장만 생성, 0건 입력의 종료 코드 0을 검증하는 테스트가 통과한다",
+      "where": "tests/test_convert.py",
+      "parent": "T-004",
+      "deps": [
+        "T-004.1",
+        "T-003.2",
+        "T-003.3",
+        "T-003.4",
+        "T-001.5"
+      ],
+      "doc": "PLAN.md#완료-기준",
+      "done_at": "2026-12-03",
+      "note": "구현 Codex gpt-6.2-sol, 독립 리뷰 Antigravity gemini-4-neon PASS, unittest 28건 통과(2026-12-03)"
+    },
+    {
+      "id": "T-004.7",
+      "status": "done",
+      "priority": "P1",
+      "category": "test",
+      "title": "실패 처리 테스트(손상·픽셀 수 보호·이름 충돌·저장/교체 오류·종료 코드)",
+      "summary": "완료: 손상 파일, MAX_IMAGE_PIXELS를 낮춰 재현한 DecompressionBombError, 대소문자 무시 충돌 시 기존 BMP 유지, 저장 도중 오류와 os.replace 오류를 재현했을 때의 기존 BMP 보존·임시 파일 정리·이후 파일 변환·0이 아닌 종료 코드를 검증하는 테스트가 통과한다",
+      "where": "tests/test_convert.py",
+      "parent": "T-004",
+      "deps": [
+        "T-004.1",
+        "T-003.6"
+      ],
+      "doc": "PLAN.md#완료-기준",
+      "done_at": "2026-12-03",
+      "note": "구현 Codex gpt-6.2-sol, 독립 리뷰 Antigravity gemini-4-neon PASS, unittest 15건 통과(2026-12-03)"
+    },
+    {
+      "id": "T-005",
+      "status": "done",
+      "priority": "P2",
+      "category": "docs",
+      "title": "README 문서화: 요구사항·사용법·SD 카드 안내",
+      "summary": "완료: T-005.1~T-005.4가 모두 done이다",
+      "where": "README.md",
+      "parent": null,
+      "deps": [
+        "T-003"
+      ],
+      "doc": "PLAN.md#3-일괄-변환-자동-테스트-sd-카드-안내",
+      "done_at": "2026-12-03",
+      "note": ""
+    },
+    {
+      "id": "T-005.1",
+      "status": "done",
+      "priority": "P2",
+      "category": "docs",
+      "title": "패키지·기기 요구사항 갱신(Pillow>=10.1, 24비트 BMP, 두 해상도)",
+      "summary": "완료: README.md에 Pillow>=10.1과 설치 명령, 24비트 BMP, 800×480과 480×800 두 해상도, 변환 과정에서 디더링을 적용한다는 설명이 있다",
+      "where": "README.md: 주의사항, 패키지 요구사항",
+      "parent": "T-005",
+      "deps": [],
+      "doc": "PLAN.md#3-일괄-변환-자동-테스트-sd-카드-안내",
+      "done_at": "2026-12-03",
+      "note": "작성 Claude claude-sonnet-5-5, 오케스트레이터가 완료 조건 대조(2026-12-03)"
+    },
+    {
+      "id": "T-005.2",
+      "status": "done",
+      "priority": "P2",
+      "category": "docs",
+      "title": "사용법 문서화(입력 형식·EXIF·--orientation·여백·파일명·기본 출력 폴더)",
+      "summary": "완료: README.md 사용법에 지원 입력 형식, EXIF 보정, --orientation의 auto·landscape와 기본값, auto의 세로 480×800 저장, 정사각형·소형 사진의 흰색 여백, 출력 파일명 대소문자 유지, 기본 출력 폴더가 적혀 있다",
+      "where": "README.md: 사용법",
+      "parent": "T-005",
+      "deps": [
+        "T-003.1"
+      ],
+      "doc": "PLAN.md#3-일괄-변환-자동-테스트-sd-카드-안내",
+      "done_at": "2026-12-03",
+      "note": "작성 Claude claude-sonnet-5-5, 오케스트레이터가 완료 조건 대조(2026-12-03)"
+    },
+    {
+      "id": "T-005.3",
+      "status": "done",
+      "priority": "P3",
+      "category": "docs",
+      "title": "참고자료 링크의 {:target=\"_blank\"} 문법 정리",
+      "summary": "완료: README.md에 문자열 {:target 이 한 번도 나오지 않는다",
+      "where": "README.md: 참고자료",
+      "parent": "T-005",
+      "deps": [],
+      "doc": "PLAN.md#3-일괄-변환-자동-테스트-sd-카드-안내",
+      "done_at": "2026-12-03",
+      "note": "작성 Claude claude-sonnet-5-5, 오케스트레이터가 완료 조건 대조(2026-12-03)"
+    },
+    {
+      "id": "T-005.4",
+      "status": "done",
+      "priority": "P2",
+      "category": "docs",
+      "title": "SD 카드 복사 절차와 펌웨어 제약 안내",
+      "summary": "완료: README.md에 빈 출력 폴더에 변환하고 종료 코드 0을 확인한 뒤 이번에 만든 BMP만 FAT32 카드의 pic/에 복사하는 예시, pic/에는 BMP만 두고 .tmp 파일·하위 폴더를 넣지 않는다는 점, 예전 출력 폴더를 통째로 복사하면 실패한 사진이 예전 BMP로 표시된다는 점, 짧은 ASCII 파일명 권장, 사진 전환이 멈출 때 pic/의 숨김 파일과 루트의 fileList.txt·index.txt를 삭제하는 절차는 자동 목록 모드에만 해당하고 직접 작성한 fileList.txt는 지우지 않는다는 안내가 있다",
+      "where": "README.md",
+      "parent": "T-005",
+      "deps": [],
+      "doc": "PLAN.md#3-일괄-변환-자동-테스트-sd-카드-안내",
+      "done_at": "2026-12-03",
+      "note": "작성 Claude claude-sonnet-5-5, 오케스트레이터가 완료 조건 대조(2026-12-03)"
+    },
+    {
+      "id": "T-006",
+      "status": "done",
+      "priority": "P2",
+      "category": "sample",
+      "title": "실기 확인용 샘플 자산 준비",
+      "summary": "완료: T-006.1~T-006.3이 모두 done이다",
+      "where": "sample/",
+      "parent": null,
+      "deps": [],
+      "doc": "PLAN.md#4-실기-확인과-채도-조정",
+      "done_at": "2026-12-03",
+      "note": ""
+    },
+    {
+      "id": "T-006.1",
+      "status": "done",
+      "priority": "P2",
+      "category": "sample",
+      "title": "재배포 가능한 인물 샘플 사진 1장 추가",
+      "summary": "완료: sample/images/에 재배포 가능한 인물 사진 파일이 1장 추가되어 있고, 재배포 가능함을 확인할 수 있는 출처와 라이선스가 이 작업의 note에 기록되어 있다",
+      "where": "sample/images/",
+      "parent": "T-006",
+      "deps": [],
+      "doc": "PLAN.md#4-실기-확인과-채도-조정",
+      "done_at": "2026-12-03",
+      "note": "sample/images/portrait.jpg (1920×1482). 출처: Wikimedia Commons 'File:Woman worker in the Douglas Aircraft Company plant1942.jpg' https://commons.wikimedia.org/wiki/File:Woman_worker_in_the_Douglas_Aircraft_Company_plant1942.jpg 의 1920px 축소본. 촬영 Alfred T. Palmer(1942-10), 미국 전시정보국(OWI) 사진, 미국 의회도서관 디지털 ID fsac.1a35360. 라이선스: 퍼블릭 도메인(미국 연방정부 저작물). Commons에 초상권 주의 표시 없음을 확인. 사용자가 공개 라이선스 사진을 찾아 진행하도록 지시했고, 초상권 주의가 있던 첫 후보를 이 사진으로 교체함(2026-12-03)."
+    },
+    {
+      "id": "T-006.2",
+      "status": "done",
+      "priority": "P0",
+      "category": "sample",
+      "title": "방향 표식 원본 이미지 2장 생성",
+      "summary": "완료: sample/images/marker-landscape.png가 800×480, marker-portrait.png가 480×800이고, 검정과 흰색만 쓰며, 네 변에 상·하·좌·우 표시와 네 변 끝까지 닿는 테두리가 있다",
+      "where": "sample/images/marker-landscape.png, sample/images/marker-portrait.png",
+      "parent": "T-006",
+      "deps": [],
+      "doc": "PLAN.md#4-실기-확인과-채도-조정",
+      "done_at": "2026-12-03",
+      "note": "구현 Codex gpt-6.2-sol, 독립 리뷰 Antigravity gemini-4-neon PASS, unittest 15건 통과(2026-12-03)"
+    },
+    {
+      "id": "T-006.3",
+      "status": "done",
+      "priority": "P2",
+      "category": "sample",
+      "title": "7색 띠 테스트 BMP를 변환기 없이 직접 생성",
+      "summary": "완료: sample/output/colorbars.bmp가 800×480 24비트 비압축 BMP이고 픽셀 색이 정확히 팔레트 7색뿐이며 각 색이 하나의 연속된 띠다",
+      "where": "sample/output/colorbars.bmp",
+      "parent": "T-006",
+      "deps": [],
+      "doc": "PLAN.md#4-실기-확인과-채도-조정",
+      "done_at": "2026-12-03",
+      "note": "구현 Codex gpt-6.2-sol, 독립 리뷰 Antigravity gemini-4-neon PASS, unittest 15건 통과(2026-12-03)"
+    },
+    {
+      "id": "T-007",
+      "status": "done",
+      "priority": "P2",
+      "category": "hardware",
+      "title": "실기 확인과 채도 조정",
+      "summary": "완료: T-007.1·T-007.2·T-007.4·T-007.5·T-007.6이 모두 done이고, T-007.3은 done이거나 방향 수정이 필요 없어 cancelled이다",
+      "where": "PhotoPainter 실기, README.md, sample/output/",
+      "parent": null,
+      "deps": [
+        "T-004",
+        "T-006"
+      ],
+      "doc": "PLAN.md#4-실기-확인과-채도-조정",
+      "done_at": "2026-12-03",
+      "note": "실기 조작과 육안 확인은 사용자가 수행한다."
+    },
+    {
+      "id": "T-007.1",
+      "status": "done",
+      "priority": "P2",
+      "category": "hardware",
+      "title": "실기 표시 확인: 공식 샘플·새 가로/세로 BMP·NEXT 버튼·colorbars",
+      "summary": "완료: README.md에 실기 확인에 쓴 펌웨어 버전과, 공식 샘플 BMP·새 가로/세로 BMP 표시, NEXT 전환, colorbars 7색 띠 표시 결과가 적혀 있다",
+      "where": "PhotoPainter 실기, README.md",
+      "parent": "T-007",
+      "deps": [
+        "T-006.3",
+        "T-003"
+      ],
+      "doc": "PLAN.md#완료-기준",
+      "done_at": "2026-12-03",
+      "note": "실기 확인(사용자, 2026-12-03): 사용자가 수정한 펌웨어(버전 미상). 공식 샘플 1장, 변환기 출력 가로·세로 BMP, 표식 3장, colorbars 모두 표시되고 NEXT로 전환됨. colorbars 일곱 띠는 구분되지만 물빠진 색으로 보임. README '실기 확인' 절에 기록."
+    },
+    {
+      "id": "T-007.2",
+      "status": "done",
+      "priority": "P2",
+      "category": "hardware",
+      "title": "변환기 출력으로 auto·landscape 두 모드의 표시 방향 재확인",
+      "summary": "완료: 변환기로 만든 가로 표식 BMP, auto 세로 BMP, landscape BMP 세 장을 서로 다른 폴더나 이름으로 카드에 넣어 확인했고, 가로 표식은 가로 거치 방향에서, 세로 표식의 두 장은 세로 거치 방향에서 본 상·하·좌·우 위치와 테두리 네 변 표시 여부가 이 작업의 note에 기록되어 있다",
+      "where": "PhotoPainter 실기",
+      "parent": "T-007",
+      "deps": [
+        "T-006.2",
+        "T-003",
+        "T-001.6"
+      ],
+      "doc": "PLAN.md#4-실기-확인과-채도-조정",
+      "done_at": "2026-12-03",
+      "note": "실기 확인(사용자, 2026-12-03, 사용자가 수정한 펌웨어): 변환기 출력 marker-landscape.bmp(가로 거치), marker-portrait-auto.bmp(480×800)·marker-portrait-landscape.bmp(800×480)(세로 거치)를 서로 다른 이름으로 카드에 넣어 확인. 사용자 보고: 세 장 모두 방향이 맞고(상·하·좌·우 제자리) 테두리 네 변이 보임. T-001.6의 직접 저장 BMP 결과와 동일, 보정 불필요."
+    },
+    {
+      "id": "T-007.3",
+      "status": "cancelled",
+      "priority": "P2",
+      "category": "hardware",
+      "title": "방향이 어긋나면 회전·반전을 고치고 PLAN·테스트 반영 후 재확인",
+      "summary": "완료: T-007.2에서 확인한 방향대로 convert.py의 회전·반전과 그 적용 대상(가로 사진, auto 세로 사진, landscape 세로 사진), PLAN.md 1항의 해당 문장과 완료 기준, tests의 방향 테스트가 일치하고 python3 -m unittest discover -s tests가 종료 코드 0이며, 다시 만든 표식 BMP 세 장이 실기에서 네 방향과 테두리 네 변 확인을 통과한다",
+      "where": "convert.py, PLAN.md, tests/test_convert.py",
+      "parent": "T-007",
+      "deps": [
+        "T-007.2",
+        "T-004.2"
+      ],
+      "doc": "PLAN.md#4-실기-확인과-채도-조정",
+      "done_at": "2026-12-03",
+      "note": "T-007.2에서 어긋남이 없어 방향 수정 불필요(2026-12-03)."
+    },
+    {
+      "id": "T-007.4",
+      "status": "done",
+      "priority": "P2",
+      "category": "hardware",
+      "title": "확정된 가로·세로 거치 방향을 README에 기록",
+      "summary": "완료: README.md에 가로 표식 BMP의 '상'이 위에 오는 가로 거치 방향과 세로 사진을 볼 때의 세로 거치 방향이 버튼과 USB 단자의 위치로 적혀 있고 실기 확인 결과와 일치한다",
+      "where": "README.md",
+      "parent": "T-007",
+      "deps": [
+        "T-007.2",
+        "T-007.3"
+      ],
+      "doc": "PLAN.md#4-실기-확인과-채도-조정",
+      "done_at": "2026-12-03",
+      "note": "README '거치 방향' 절: 가로 거치 = 버튼·USB 아래, 세로 거치 = 버튼·USB 오른쪽(2026-12-03)."
+    },
+    {
+      "id": "T-007.5",
+      "status": "done",
+      "priority": "P2",
+      "category": "hardware",
+      "title": "원본 사진 세 장으로 채도 배율 비교·확정",
+      "summary": "완료: 코끼리·참새·인물 사진 세 장을 변환해 실기에 표시하고 공식 샘플 BMP와 나란히 비교했으며, convert.py의 채도 배율 상수가 그 비교로 확정한 값이고, 이 작업의 note에 비교한 값, 피부색 치우침과 어두운 영역 뭉개짐의 관찰 결과, 선택 이유가 기록되어 있다",
+      "where": "convert.py의 채도 배율 상수, PhotoPainter 실기",
+      "parent": "T-007",
+      "deps": [
+        "T-002.3",
+        "T-006.1",
+        "T-007.1"
+      ],
+      "doc": "PLAN.md#4-실기-확인과-채도-조정",
+      "done_at": "2026-12-03",
+      "note": "실기 비교(사용자, 2026-12-03, 사용자가 수정한 펌웨어): 코끼리·참새·인물 세 장을 채도 배율 2.0, 2.5, 3.0, 4.0으로 변환해 공식 샘플 BMP(girl)와 함께 카드에 넣어 비교. 2.0은 '살짝 물빠진 느낌'이라는 관찰이 있었고, 사용자가 3.0을 선택. 3.0에서 피부색 치우침이나 어두운 영역 뭉개짐에 대한 문제 제기는 없었음(사용자가 따로 언급하지 않음). convert.py SATURATION_FACTOR = 3으로 확정. 참고: 채도 보정을 거치지 않는 colorbars.bmp의 순색 띠도 물빠져 보인다고 보고됨 — 패널 자체의 발색 특성으로 보이며 변환기로 보정할 수 없음."
+    },
+    {
+      "id": "T-007.6",
+      "status": "done",
+      "priority": "P2",
+      "category": "hardware",
+      "title": "확정 값으로 sample/output의 출력 BMP 재생성",
+      "summary": "완료: sample/output/에 elephants.bmp(800×480), sparrows.bmp(480×800), 인물 BMP가 있고 세 파일의 모든 픽셀이 팔레트 7색에 속한다(#FFA500 없음)",
+      "where": "sample/output/",
+      "parent": "T-007",
+      "deps": [
+        "T-007.3",
+        "T-007.5"
+      ],
+      "doc": "PLAN.md#4-실기-확인과-채도-조정",
+      "done_at": "2026-12-03",
+      "note": "SATURATION_FACTOR=3, 기본 옵션으로 변환한 elephants.bmp(800×480), sparrows.bmp(480×800), portrait.bmp(800×480)로 교체·추가. 모든 픽셀이 팔레트 7색에 속하고 #FFA500 없음을 확인(2026-12-03)."
+    }
+  ]
+}
